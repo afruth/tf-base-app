@@ -1,4 +1,3 @@
-import { NextRequest } from 'next/server'
 import { withAuth, createSuccessResponse, createErrorResponse } from '@/lib/api-helpers'
 import { prisma } from '@/lib/db'
 

@@ -3,9 +3,17 @@ import Credentials from "next-auth/providers/credentials"
 import { PrismaAdapter } from "@auth/prisma-adapter"
 import { prisma } from "@/lib/db"
 import bcrypt from "bcryptjs"
-import type { NextAuthConfig } from "next-auth"
+import { authConfig } from "./auth.config"
 
-export const authConfig: NextAuthConfig = {
+/**
+ * NextAuth configuration for Node.js runtime
+ * This extends the Edge Runtime compatible config with full features
+ *
+ * Contains Prisma adapter, credentials provider, and other Node.js-specific code
+ * This file should NOT be imported by middleware.ts (use auth.config.ts instead)
+ */
+const fullAuthConfig = {
+  ...authConfig,
   adapter: PrismaAdapter(prisma),
   providers: [
     Credentials({
@@ -19,6 +27,7 @@ export const authConfig: NextAuthConfig = {
           return null
         }
 
+        // Use direct Prisma call to avoid middleware circular dependency
         const user = await prisma.user.findUnique({
           where: {
             email: credentials.email as string
@@ -47,52 +56,7 @@ export const authConfig: NextAuthConfig = {
       }
     })
   ],
-  session: {
-    strategy: "jwt"
-  },
-  callbacks: {
-    async jwt({ token, user }) {
-      if (user) {
-        token.id = user.id
-        token.email = user.email
-
-        // Fetch user's organization information
-        // Note: We use direct Prisma call here to avoid middleware circular dependency
-        try {
-          const userWithOrg = await prisma.user.findUnique({
-            where: { id: user.id },
-            include: { organization: true }
-          })
-
-          if (userWithOrg) {
-            token.organizationId = userWithOrg.organizationId
-            token.organizationName = userWithOrg.organization?.name || null
-            token.organizationDomain = userWithOrg.organization?.domain || null
-          }
-        } catch (error) {
-          console.error('[Auth] Failed to fetch user organization:', error)
-          // Don't fail auth if organization fetch fails
-          token.organizationId = null
-        }
-      }
-      return token
-    },
-    async session({ session, token }) {
-      if (token && session.user) {
-        session.user.id = token.id as string
-        session.user.email = token.email as string
-        session.user.organizationId = token.organizationId as string | null
-        session.user.organizationName = token.organizationName as string | null
-        session.user.organizationDomain = token.organizationDomain as string | null
-      }
-      return session
-    }
-  },
-  pages: {
-    signIn: "/login",
-    error: "/login",
-  },
   secret: process.env.AUTH_SECRET
 }
 
-export const { handlers, auth, signIn, signOut } = NextAuth(authConfig)
+export const { handlers, auth, signIn, signOut } = NextAuth(fullAuthConfig)

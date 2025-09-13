@@ -1,6 +1,10 @@
-import { auth } from "@/lib/auth"
+import NextAuth from "next-auth"
+import { authConfig } from "@/lib/auth.config"
 import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
+
+// Create Edge Runtime compatible auth instance
+const { auth } = NextAuth(authConfig)
 
 const PROTECTED_ROUTES = [
   '/dashboard',

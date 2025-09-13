@@ -9,6 +9,8 @@ export type UserWithOrganization = User & {
 
 /**
  * Get the current session with organization information
+ * This function fetches organization data on-demand from the database
+ * since the basic session (from Edge Runtime) only contains user ID
  */
 export async function getSessionWithOrganization() {
   const session = await auth()
@@ -17,7 +19,8 @@ export async function getSessionWithOrganization() {
     return null
   }
 
-  // Use bypass mode to fetch user with organization (to avoid chicken-and-egg problem)
+  // Fetch user with organization from database
+  // Use bypass mode to avoid RLS middleware circular dependency
   const userWithOrg = await withBypass(async () => {
     return await prisma.user.findUnique({
       where: { id: session.user.id },
@@ -29,11 +32,14 @@ export async function getSessionWithOrganization() {
     return null
   }
 
+  // Enhance the basic session with organization data
   return {
     ...session,
     user: {
       ...session.user,
       organizationId: userWithOrg.organizationId,
+      organizationName: userWithOrg.organization?.name || null,
+      organizationDomain: userWithOrg.organization?.domain || null,
       organization: userWithOrg.organization
     }
   }

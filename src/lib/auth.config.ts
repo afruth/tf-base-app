@@ -1,0 +1,44 @@
+import type { NextAuthConfig } from "next-auth"
+
+/**
+ * Edge Runtime compatible NextAuth configuration
+ * This file contains ONLY the configuration that can run in Edge Runtime
+ * NO Prisma imports or Node.js-specific code allowed here
+ *
+ * This is imported by middleware.ts which runs in Edge Runtime
+ */
+export const authConfig: NextAuthConfig = {
+  session: {
+    strategy: "jwt"
+  },
+  callbacks: {
+    async jwt({ token, user }) {
+      // Only store basic user info in JWT (Edge Runtime compatible)
+      if (user) {
+        token.id = user.id
+        token.email = user.email
+        // DO NOT fetch organization data here - would require Prisma
+        // Organization data will be fetched on-demand in Node.js runtime
+      }
+      return token
+    },
+    async session({ session, token }) {
+      // Only pass through basic session data (Edge Runtime compatible)
+      if (token && session.user) {
+        session.user.id = token.id as string
+        session.user.email = token.email as string
+        // Organization data will be added by organization-context helpers when needed
+        session.user.organizationId = null
+        session.user.organizationName = null
+        session.user.organizationDomain = null
+      }
+      return session
+    }
+  },
+  pages: {
+    signIn: "/login",
+    error: "/login",
+  },
+  // Providers will be added in auth.ts (Node.js runtime)
+  providers: []
+}

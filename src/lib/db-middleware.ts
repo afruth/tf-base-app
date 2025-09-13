@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client'
+// Organization context and RLS middleware for Prisma
 
 /**
  * Organization context for Prisma middleware
