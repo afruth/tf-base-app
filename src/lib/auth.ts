@@ -55,7 +55,9 @@ const fullAuthConfig = {
           email: user.email,
           name: user.name,
           image: user.image,
-          organizationId: user.organizationId
+          organizationId: user.organizationId,
+          role: user.role,
+          isActive: user.isActive
         }
       }
     })
