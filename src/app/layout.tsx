@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { AuthContextProvider } from "@/lib/auth-context";
+import { CompanyProvider } from "@/lib/company-context";
 import { auth } from "@/lib/auth";
 
 export const metadata: Metadata = {
@@ -19,7 +20,9 @@ export default async function RootLayout({
     <html lang="en">
       <body className="antialiased">
         <AuthContextProvider session={session}>
-          {children}
+          <CompanyProvider>
+            {children}
+          </CompanyProvider>
         </AuthContextProvider>
       </body>
     </html>

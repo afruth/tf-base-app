@@ -3,6 +3,7 @@ import { redirect } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { UserMenu } from "@/components/user-menu"
+import { OrganizationDisplay } from "@/components/organization-display"
 
 export default async function DashboardPage() {
   const session = await auth()
@@ -22,6 +23,8 @@ export default async function DashboardPage() {
       
       <main className="container mx-auto px-4 py-8">
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <OrganizationDisplay />
+
           <Card>
             <CardHeader>
               <CardTitle>Welcome Back!</CardTitle>

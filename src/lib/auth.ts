@@ -3,9 +3,17 @@ import Credentials from "next-auth/providers/credentials"
 import { PrismaAdapter } from "@auth/prisma-adapter"
 import { prisma } from "@/lib/db"
 import bcrypt from "bcryptjs"
-import type { NextAuthConfig } from "next-auth"
+import { authConfig } from "./auth.config"
 
-export const authConfig: NextAuthConfig = {
+/**
+ * NextAuth configuration for Node.js runtime
+ * This extends the Edge Runtime compatible config with full features
+ *
+ * Contains Prisma adapter, credentials provider, and other Node.js-specific code
+ * This file should NOT be imported by middleware.ts (use auth.config.ts instead)
+ */
+const fullAuthConfig = {
+  ...authConfig,
   adapter: PrismaAdapter(prisma),
   providers: [
     Credentials({
@@ -19,9 +27,13 @@ export const authConfig: NextAuthConfig = {
           return null
         }
 
+        // Use direct Prisma call to avoid middleware circular dependency
         const user = await prisma.user.findUnique({
           where: {
             email: credentials.email as string
+          },
+          include: {
+            organization: true
           }
         })
 
@@ -42,35 +54,13 @@ export const authConfig: NextAuthConfig = {
           id: user.id,
           email: user.email,
           name: user.name,
-          image: user.image
+          image: user.image,
+          organizationId: user.organizationId
         }
       }
     })
   ],
-  session: {
-    strategy: "jwt"
-  },
-  callbacks: {
-    async jwt({ token, user }) {
-      if (user) {
-        token.id = user.id
-        token.email = user.email
-      }
-      return token
-    },
-    async session({ session, token }) {
-      if (token && session.user) {
-        session.user.id = token.id as string
-        session.user.email = token.email as string
-      }
-      return session
-    }
-  },
-  pages: {
-    signIn: "/login",
-    error: "/login",
-  },
   secret: process.env.AUTH_SECRET
 }
 
-export const { handlers, auth, signIn, signOut } = NextAuth(authConfig)
+export const { handlers, auth, signIn, signOut } = NextAuth(fullAuthConfig)

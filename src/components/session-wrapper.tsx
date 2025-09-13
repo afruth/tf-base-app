@@ -1,7 +1,7 @@
 'use client'
 
 import { useSession } from 'next-auth/react'
-import { SessionLoading, SessionError } from '@/components/session-loading'
+import { SessionLoading } from '@/components/session-loading'
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 
@@ -16,7 +16,7 @@ export function SessionWrapper({
   requireAuth = true,
   redirectTo = '/login'
 }: SessionWrapperProps) {
-  const { data: session, status } = useSession()
+  const { status } = useSession()
   const router = useRouter()
 
   useEffect(() => {
@@ -34,10 +34,6 @@ export function SessionWrapper({
 
   if (requireAuth && status === 'unauthenticated') {
     return <SessionLoading /> // Show loading while redirecting
-  }
-
-  if (status === 'error') {
-    return <SessionError />
   }
 
   return <>{children}</>
