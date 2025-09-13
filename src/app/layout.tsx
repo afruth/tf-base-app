@@ -1,20 +1,26 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { AuthContextProvider } from "@/lib/auth-context";
+import { auth } from "@/lib/auth";
 
 export const metadata: Metadata = {
-  title: "Context Master - Next.js Auth App",
-  description: "A modern Next.js application with authentication, Prisma, and SQLite",
+  title: "TransfactorAI CRM",
+  description: "A modern CRM system with authentication, deals, and pipeline management",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const session = await auth();
+
   return (
     <html lang="en">
       <body className="antialiased">
-        {children}
+        <AuthContextProvider session={session}>
+          {children}
+        </AuthContextProvider>
       </body>
     </html>
   );
