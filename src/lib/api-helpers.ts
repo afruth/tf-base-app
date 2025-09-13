@@ -482,6 +482,11 @@ export class ApiCrudHelper {
         return createErrorResponse('Resource already exists', 409, 'DUPLICATE_RESOURCE')
       }
 
+      // Pass through the original error message for validation errors
+      if (error instanceof Error) {
+        return createErrorResponse(error.message, 400)
+      }
+
       return createErrorResponse('Failed to create resource', 500)
     }
   }
@@ -501,6 +506,11 @@ export class ApiCrudHelper {
 
       if (error instanceof Error && error.message.includes('Record to update not found')) {
         return createErrorResponse('Resource not found', 404, 'NOT_FOUND')
+      }
+
+      // Pass through the original error message for validation errors
+      if (error instanceof Error) {
+        return createErrorResponse(error.message, 400)
       }
 
       return createErrorResponse('Failed to update resource', 500)

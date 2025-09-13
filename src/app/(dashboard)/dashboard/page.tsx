@@ -1,9 +1,11 @@
 import { auth } from "@/lib/auth"
 import { redirect } from "next/navigation"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { UserMenu } from "@/components/user-menu"
 import { OrganizationDisplay } from "@/components/organization-display"
+import { hasPermission, Permission, getRoleName } from "@/lib/permissions"
 
 export default async function DashboardPage() {
   const session = await auth()
@@ -33,9 +35,17 @@ export default async function DashboardPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="text-sm text-muted-foreground">
-                {session.user?.name ? `Name: ${session.user.name}` : 'No name set'}
-              </p>
+              <div className="space-y-1">
+                <p className="text-sm text-muted-foreground">
+                  {session.user?.name ? `Name: ${session.user.name}` : 'No name set'}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  Role: {getRoleName(session.user.role)}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  Status: {session.user.isActive ? 'Active' : 'Inactive'}
+                </p>
+              </div>
             </CardContent>
           </Card>
           
@@ -70,6 +80,13 @@ export default async function DashboardPage() {
               <Button className="w-full" variant="outline">
                 Settings
               </Button>
+              {hasPermission(session.user, Permission.VIEW_USERS) && (
+                <Link href="/admin/users">
+                  <Button className="w-full" variant="outline">
+                    Manage Users
+                  </Button>
+                </Link>
+              )}
             </CardContent>
           </Card>
         </div>

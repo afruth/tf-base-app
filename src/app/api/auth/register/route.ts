@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { createUser, getUserByEmail } from '@/lib/utils'
+import { createUser, getUserByEmail } from '@/lib/server-utils'
 
 export async function POST(request: Request) {
   try {

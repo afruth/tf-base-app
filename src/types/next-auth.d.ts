@@ -1,4 +1,5 @@
 import { DefaultSession } from "next-auth"
+import { Role } from "@prisma/client"
 
 declare module "next-auth" {
   interface Session {
@@ -7,6 +8,8 @@ declare module "next-auth" {
       organizationId: string | null
       organizationName: string | null
       organizationDomain: string | null
+      role: Role
+      isActive: boolean
     } & DefaultSession["user"]
   }
 
@@ -16,6 +19,8 @@ declare module "next-auth" {
     name?: string | null
     image?: string | null
     organizationId?: string | null
+    role?: Role
+    isActive?: boolean
   }
 }
 
@@ -25,5 +30,7 @@ declare module "next-auth/jwt" {
     organizationId: string | null
     organizationName: string | null
     organizationDomain: string | null
+    role: Role
+    isActive: boolean
   }
 }

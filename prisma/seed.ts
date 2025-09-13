@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client'
+import { PrismaClient, Role } from '@prisma/client'
 import bcrypt from 'bcryptjs'
 import { OrganizationIndustry, OrganizationSize } from '../src/types/organization'
 
@@ -53,66 +53,143 @@ async function main() {
   // Demo organization users
   const demoAdmin = await prisma.user.upsert({
     where: { email: 'admin@demo.company' },
-    update: {},
+    update: {
+      role: Role.ADMIN,
+      isActive: true,
+    },
     create: {
       email: 'admin@demo.company',
       password: hashedPassword,
       name: 'Demo Admin',
       organizationId: demoOrganization.id,
+      role: Role.ADMIN,
+      isActive: true,
+    },
+  })
+
+  const demoManager = await prisma.user.upsert({
+    where: { email: 'manager@demo.company' },
+    update: {
+      role: Role.MANAGER,
+      isActive: true,
+    },
+    create: {
+      email: 'manager@demo.company',
+      password: hashedPassword,
+      name: 'Demo Manager',
+      organizationId: demoOrganization.id,
+      role: Role.MANAGER,
+      isActive: true,
     },
   })
 
   const demoUser = await prisma.user.upsert({
     where: { email: 'user@demo.company' },
-    update: {},
+    update: {
+      role: Role.SALES_REP,
+      isActive: true,
+    },
     create: {
       email: 'user@demo.company',
       password: hashedPassword,
-      name: 'Demo User',
+      name: 'Demo Sales Rep',
       organizationId: demoOrganization.id,
+      role: Role.SALES_REP,
+      isActive: true,
     },
   })
 
   // Test organization users
   const testAdmin = await prisma.user.upsert({
     where: { email: 'admin@test.company' },
-    update: {},
+    update: {
+      role: Role.ADMIN,
+      isActive: true,
+    },
     create: {
       email: 'admin@test.company',
       password: hashedPassword,
       name: 'Test Admin',
       organizationId: testOrganization.id,
+      role: Role.ADMIN,
+      isActive: true,
     },
   })
 
   // Acme organization users
+  const acmeManager = await prisma.user.upsert({
+    where: { email: 'manager@acme.corp' },
+    update: {
+      role: Role.MANAGER,
+      isActive: true,
+    },
+    create: {
+      email: 'manager@acme.corp',
+      password: hashedPassword,
+      name: 'Jane Manager',
+      organizationId: acmeOrganization.id,
+      role: Role.MANAGER,
+      isActive: true,
+    },
+  })
+
   const acmeUser = await prisma.user.upsert({
     where: { email: 'john@acme.corp' },
-    update: {},
+    update: {
+      role: Role.SALES_REP,
+      isActive: true,
+    },
     create: {
       email: 'john@acme.corp',
       password: hashedPassword,
       name: 'John Doe',
       organizationId: acmeOrganization.id,
+      role: Role.SALES_REP,
+      isActive: true,
+    },
+  })
+
+  // Inactive user for testing
+  const inactiveUser = await prisma.user.upsert({
+    where: { email: 'inactive@acme.corp' },
+    update: {
+      role: Role.SALES_REP,
+      isActive: false,
+    },
+    create: {
+      email: 'inactive@acme.corp',
+      password: hashedPassword,
+      name: 'Inactive User',
+      organizationId: acmeOrganization.id,
+      role: Role.SALES_REP,
+      isActive: false,
     },
   })
 
   console.log('✅ Created users:', {
     demoAdmin: demoAdmin.id,
+    demoManager: demoManager.id,
     demoUser: demoUser.id,
     testAdmin: testAdmin.id,
+    acmeManager: acmeManager.id,
     acmeUser: acmeUser.id,
+    inactiveUser: inactiveUser.id,
   })
 
   // Create an unassigned user (for testing migration scenarios)
   const unassignedUser = await prisma.user.upsert({
     where: { email: 'unassigned@example.com' },
-    update: {},
+    update: {
+      role: Role.SALES_REP,
+      isActive: true,
+    },
     create: {
       email: 'unassigned@example.com',
       password: hashedPassword,
       name: 'Unassigned User',
       organizationId: null, // This user has no organization yet
+      role: Role.SALES_REP,
+      isActive: true,
     },
   })
 

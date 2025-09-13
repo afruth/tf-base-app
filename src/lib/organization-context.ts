@@ -87,17 +87,22 @@ export async function getCurrentUserWithOrganization(): Promise<UserWithOrganiza
     return null
   }
 
+  // Fetch the complete user record from database to get all fields
+  const fullUser = await withBypass(async () => {
+    return await prisma.user.findUnique({
+      where: { id: session.user!.id },
+      include: { organization: true }
+    })
+  })
+
+  if (!fullUser) {
+    return null
+  }
+
+  // Return the actual user record with password omitted for security
   return {
-    id: session.user.id,
-    email: session.user.email!,
-    name: session.user.name || null,
-    image: session.user.image || null,
+    ...fullUser,
     password: '', // Never expose password
-    organizationId: session.user.organizationId || null,
-    organization: session.user.organization || null,
-    emailVerified: null, // Not used in our current implementation
-    createdAt: new Date(), // These would come from the actual user record
-    updatedAt: new Date()
   }
 }
 

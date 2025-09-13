@@ -3,6 +3,7 @@ import "./globals.css";
 import { AuthContextProvider } from "@/lib/auth-context";
 import { CompanyProvider } from "@/lib/company-context";
 import { auth } from "@/lib/auth";
+import { Toaster } from "@/components/ui/sonner";
 
 export const metadata: Metadata = {
   title: "TransfactorAI CRM",
@@ -24,6 +25,7 @@ export default async function RootLayout({
             {children}
           </CompanyProvider>
         </AuthContextProvider>
+        <Toaster />
       </body>
     </html>
   );
