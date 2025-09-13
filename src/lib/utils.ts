@@ -1,7 +1,7 @@
 import { prisma } from "./db"
 import { withBypass } from "./db-middleware"
 import bcrypt from "bcryptjs"
-import type { User, Organization } from "@prisma/client"
+import type { User, Organization, Role } from "@prisma/client"
 
 // Re-export cn function from cn.ts to avoid duplication
 export { cn } from "./cn"
@@ -32,12 +32,14 @@ export async function getUserByEmailWithOrganization(email: string) {
 /**
  * Create a new user (system operation, bypasses RLS)
  * If organizationId is provided, the user will be assigned to that organization
+ * If role is not provided, defaults to SALES_REP
  */
 export async function createUser(
   email: string,
   password: string,
   name?: string,
-  organizationId?: string
+  organizationId?: string,
+  role?: Role
 ): Promise<User> {
   const hashedPassword = await bcrypt.hash(password, 10)
 
@@ -48,6 +50,8 @@ export async function createUser(
         password: hashedPassword,
         name: name || null,
         organizationId: organizationId || null,
+        role: role || 'SALES_REP', // Default role
+        isActive: true, // Default active status
       }
     })
   })
@@ -56,12 +60,14 @@ export async function createUser(
 /**
  * Create a user and organization together (system operation)
  * Useful for organization admin signup
+ * The user creating an organization becomes an ADMIN by default
  */
 export async function createUserWithOrganization(
   userData: {
     email: string
     password: string
     name?: string
+    role?: Role
   },
   organizationData: {
     name: string
@@ -77,7 +83,7 @@ export async function createUserWithOrganization(
         data: organizationData
       })
 
-      // Create user with organization
+      // Create user with organization - defaults to ADMIN role for org creator
       const hashedPassword = await bcrypt.hash(userData.password, 10)
       const user = await tx.user.create({
         data: {
@@ -85,6 +91,8 @@ export async function createUserWithOrganization(
           password: hashedPassword,
           name: userData.name || null,
           organizationId: organization.id,
+          role: userData.role || 'ADMIN', // Organization creator gets admin role
+          isActive: true, // Default active status
         }
       })
 

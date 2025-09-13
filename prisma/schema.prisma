@@ -10,6 +10,12 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum Role {
+  ADMIN
+  MANAGER
+  SALES_REP
+}
+
 model Organization {
   id        String   @id @default(cuid())
   name      String
@@ -32,6 +38,8 @@ model User {
   image          String?
   emailVerified  DateTime?
   organizationId String?
+  role           Role          @default(SALES_REP)
+  isActive       Boolean       @default(true)
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
@@ -39,6 +47,7 @@ model User {
   sessions       Session[]
 
   @@index([organizationId])
+  @@index([role])
 }
 
 model Session {
