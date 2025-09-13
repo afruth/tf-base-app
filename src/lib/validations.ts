@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { Role } from "@prisma/client"
+import { OrganizationIndustry, OrganizationSize } from "@/types/organization"
 
 // Common validation patterns
 export const emailSchema = z.string()
@@ -56,10 +57,49 @@ export const resetPasswordSchema = z.object({
   path: ["confirmPassword"]
 })
 
+// Organization validation schemas
+export const organizationSchema = z.object({
+  name: z.string()
+    .min(1, "Organization name is required")
+    .max(100, "Organization name must be no more than 100 characters"),
+  domain: z.string()
+    .min(1, "Domain is required")
+    .regex(/^[a-z0-9-]+(\.[a-z0-9-]+)*$/i, "Please enter a valid domain (e.g., example.com)"),
+  industry: z.nativeEnum(OrganizationIndustry, {
+    errorMap: () => ({ message: "Please select an industry" })
+  }),
+  size: z.nativeEnum(OrganizationSize, {
+    errorMap: () => ({ message: "Please select organization size" })
+  })
+})
+
+// Client-side form validation (includes confirmPassword)
+export const registerWithOrganizationSchema = z.object({
+  email: emailSchema,
+  name: nameSchema,
+  password: passwordSchema,
+  confirmPassword: z.string(),
+  organization: organizationSchema
+}).refine((data) => data.password === data.confirmPassword, {
+  message: "Passwords don't match",
+  path: ["confirmPassword"]
+})
+
+// Server-side API validation (no confirmPassword needed)
+export const registerApiSchema = z.object({
+  email: emailSchema,
+  name: nameSchema,
+  password: passwordSchema,
+  organization: organizationSchema
+})
+
 // Form validation helpers
 export type LoginFormData = z.infer<typeof loginSchema>
 export type RegisterFormData = z.infer<typeof registerSchema>
 export type RegisterWithConfirmFormData = z.infer<typeof registerWithConfirmSchema>
+export type RegisterWithOrganizationFormData = z.infer<typeof registerWithOrganizationSchema>
+export type RegisterApiData = z.infer<typeof registerApiSchema>
+export type OrganizationFormData = z.infer<typeof organizationSchema>
 export type ForgotPasswordFormData = z.infer<typeof forgotPasswordSchema>
 export type ResetPasswordFormData = z.infer<typeof resetPasswordSchema>
 
