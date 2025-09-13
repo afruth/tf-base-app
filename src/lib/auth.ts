@@ -55,6 +55,25 @@ export const authConfig: NextAuthConfig = {
       if (user) {
         token.id = user.id
         token.email = user.email
+
+        // Fetch user's organization information
+        // Note: We use direct Prisma call here to avoid middleware circular dependency
+        try {
+          const userWithOrg = await prisma.user.findUnique({
+            where: { id: user.id },
+            include: { organization: true }
+          })
+
+          if (userWithOrg) {
+            token.organizationId = userWithOrg.organizationId
+            token.organizationName = userWithOrg.organization?.name || null
+            token.organizationDomain = userWithOrg.organization?.domain || null
+          }
+        } catch (error) {
+          console.error('[Auth] Failed to fetch user organization:', error)
+          // Don't fail auth if organization fetch fails
+          token.organizationId = null
+        }
       }
       return token
     },
@@ -62,6 +81,9 @@ export const authConfig: NextAuthConfig = {
       if (token && session.user) {
         session.user.id = token.id as string
         session.user.email = token.email as string
+        session.user.organizationId = token.organizationId as string | null
+        session.user.organizationName = token.organizationName as string | null
+        session.user.organizationDomain = token.organizationDomain as string | null
       }
       return session
     }

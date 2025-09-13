@@ -4,6 +4,9 @@ declare module "next-auth" {
   interface Session {
     user: {
       id: string
+      organizationId: string | null
+      organizationName: string | null
+      organizationDomain: string | null
     } & DefaultSession["user"]
   }
 
@@ -12,5 +15,15 @@ declare module "next-auth" {
     email: string
     name?: string | null
     image?: string | null
+    organizationId?: string | null
+  }
+}
+
+declare module "next-auth/jwt" {
+  interface JWT {
+    id: string
+    organizationId: string | null
+    organizationName: string | null
+    organizationDomain: string | null
   }
 }

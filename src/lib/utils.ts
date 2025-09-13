@@ -1,26 +1,149 @@
-import { clsx, type ClassValue } from "clsx"
-import { twMerge } from "tailwind-merge"
 import { prisma } from "./db"
+import { withBypass } from "./db-middleware"
 import bcrypt from "bcryptjs"
+import type { User, Organization } from "@prisma/client"
 
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs))
-}
+// Re-export cn function from cn.ts to avoid duplication
+export { cn } from "./cn"
 
-export async function getUserByEmail(email: string) {
-  return await prisma.user.findUnique({
-    where: { email }
+/**
+ * Get user by email (system operation, bypasses RLS)
+ */
+export async function getUserByEmail(email: string): Promise<User | null> {
+  return withBypass(async () => {
+    return await prisma.user.findUnique({
+      where: { email }
+    })
   })
 }
 
-export async function createUser(email: string, password: string, name?: string) {
+/**
+ * Get user by email with organization (system operation, bypasses RLS)
+ */
+export async function getUserByEmailWithOrganization(email: string) {
+  return withBypass(async () => {
+    return await prisma.user.findUnique({
+      where: { email },
+      include: { organization: true }
+    })
+  })
+}
+
+/**
+ * Create a new user (system operation, bypasses RLS)
+ * If organizationId is provided, the user will be assigned to that organization
+ */
+export async function createUser(
+  email: string,
+  password: string,
+  name?: string,
+  organizationId?: string
+): Promise<User> {
   const hashedPassword = await bcrypt.hash(password, 10)
 
-  return await prisma.user.create({
-    data: {
-      email,
-      password: hashedPassword,
-      name: name || null,
-    }
+  return withBypass(async () => {
+    return await prisma.user.create({
+      data: {
+        email,
+        password: hashedPassword,
+        name: name || null,
+        organizationId: organizationId || null,
+      }
+    })
   })
+}
+
+/**
+ * Create a user and organization together (system operation)
+ * Useful for organization admin signup
+ */
+export async function createUserWithOrganization(
+  userData: {
+    email: string
+    password: string
+    name?: string
+  },
+  organizationData: {
+    name: string
+    domain?: string
+    industry?: string
+    size?: string
+  }
+): Promise<{ user: User; organization: Organization }> {
+  return withBypass(async () => {
+    return await prisma.$transaction(async (tx) => {
+      // Create organization first
+      const organization = await tx.organization.create({
+        data: organizationData
+      })
+
+      // Create user with organization
+      const hashedPassword = await bcrypt.hash(userData.password, 10)
+      const user = await tx.user.create({
+        data: {
+          email: userData.email,
+          password: hashedPassword,
+          name: userData.name || null,
+          organizationId: organization.id,
+        }
+      })
+
+      return { user, organization }
+    })
+  })
+}
+
+/**
+ * Update user's organization assignment (system operation, bypasses RLS)
+ */
+export async function updateUserOrganization(
+  userId: string,
+  organizationId: string | null
+): Promise<User> {
+  return withBypass(async () => {
+    return await prisma.user.update({
+      where: { id: userId },
+      data: { organizationId }
+    })
+  })
+}
+
+/**
+ * Get user by ID (system operation, bypasses RLS)
+ */
+export async function getUserById(userId: string): Promise<User | null> {
+  return withBypass(async () => {
+    return await prisma.user.findUnique({
+      where: { id: userId }
+    })
+  })
+}
+
+/**
+ * Get user by ID with organization (system operation, bypasses RLS)
+ */
+export async function getUserByIdWithOrganization(userId: string) {
+  return withBypass(async () => {
+    return await prisma.user.findUnique({
+      where: { id: userId },
+      include: { organization: true }
+    })
+  })
+}
+
+/**
+ * Verify user password
+ */
+export async function verifyPassword(
+  plainPassword: string,
+  hashedPassword: string
+): Promise<boolean> {
+  return await bcrypt.compare(plainPassword, hashedPassword)
+}
+
+/**
+ * Hash a password
+ */
+export async function hashPassword(password: string): Promise<string> {
+  return await bcrypt.hash(password, 10)
 }
