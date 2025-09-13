@@ -2,7 +2,7 @@ import { auth } from "@/lib/auth"
 import { redirect } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import LogoutButton from "@/components/logout-button"
+import { UserMenu } from "@/components/user-menu"
 
 export default async function DashboardPage() {
   const session = await auth()
@@ -16,7 +16,7 @@ export default async function DashboardPage() {
       <nav className="border-b">
         <div className="container mx-auto px-4 py-4 flex justify-between items-center">
           <h1 className="text-2xl font-bold">Dashboard</h1>
-          <LogoutButton />
+          <UserMenu />
         </div>
       </nav>
       
