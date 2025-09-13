@@ -1,11 +1,37 @@
-import { Organization, User } from "@prisma/client"
+// Client-safe organization types (no Prisma dependencies)
 
-// Base Organization type from Prisma
-export type { Organization } from "@prisma/client"
+// Base Organization type (client-safe, matches Prisma model structure)
+export interface Organization {
+  id: string
+  name: string
+  domain: string | null
+  industry: string | null
+  size: string | null
+  createdAt: string
+  updatedAt: string
+}
 
-// Organization with relations
-export type OrganizationWithUsers = Organization & {
-  users: User[]
+// Company Context types for React components
+export interface CompanyContextType {
+  organization: Organization | null
+  isLoading: boolean
+  error: string | null
+  refetch: () => Promise<void>
+}
+
+// API response types
+export interface OrganizationApiResponse {
+  id: string
+  name: string
+  domain: string | null
+  industry: string | null
+  size: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface OrganizationApiError {
+  error: string
 }
 
 // Organization creation input (excludes auto-generated fields)

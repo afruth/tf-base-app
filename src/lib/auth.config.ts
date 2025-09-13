@@ -17,6 +17,7 @@ export const authConfig: NextAuthConfig = {
       if (user) {
         token.id = user.id
         token.email = user.email
+        token.organizationId = user.organizationId || null
         // DO NOT fetch organization data here - would require Prisma
         // Organization data will be fetched on-demand in Node.js runtime
       }
@@ -27,8 +28,8 @@ export const authConfig: NextAuthConfig = {
       if (token && session.user) {
         session.user.id = token.id as string
         session.user.email = token.email as string
-        // Organization data will be added by organization-context helpers when needed
-        session.user.organizationId = null
+        session.user.organizationId = token.organizationId as string | null
+        // Organization details will be fetched by company-context when needed
         session.user.organizationName = null
         session.user.organizationDomain = null
       }

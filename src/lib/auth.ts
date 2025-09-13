@@ -31,6 +31,9 @@ const fullAuthConfig = {
         const user = await prisma.user.findUnique({
           where: {
             email: credentials.email as string
+          },
+          include: {
+            organization: true
           }
         })
 
@@ -51,7 +54,8 @@ const fullAuthConfig = {
           id: user.id,
           email: user.email,
           name: user.name,
-          image: user.image
+          image: user.image,
+          organizationId: user.organizationId
         }
       }
     })
