@@ -26,7 +26,13 @@ export type User = {
   organizationId: string
 }
 
-export const columns: ColumnDef<User>[] = [
+interface UserActionsProps {
+  onEditUser: (user: User) => void
+  onDeleteUser: (user: User) => void
+  onToggleStatus: (user: User) => void
+}
+
+export const createColumns = (actions: UserActionsProps): ColumnDef<User>[] => [
   {
     id: "select",
     header: ({ table }) => (
@@ -156,12 +162,17 @@ export const columns: ColumnDef<User>[] = [
               Copy user ID
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>Edit user</DropdownMenuItem>
-            <DropdownMenuItem>
+            <DropdownMenuItem onClick={() => actions.onEditUser(user)}>
+              Edit user
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => actions.onToggleStatus(user)}>
               {user.isActive ? "Deactivate" : "Activate"} user
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-red-600">
+            <DropdownMenuItem
+              className="text-red-600"
+              onClick={() => actions.onDeleteUser(user)}
+            >
               Delete user
             </DropdownMenuItem>
           </DropdownMenuContent>

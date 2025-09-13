@@ -3,6 +3,8 @@ import { redirect } from "next/navigation"
 import { hasPermission, Permission } from "@/lib/permissions"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { UsersTable } from "./components/users-table"
+import { Button } from "@/components/ui/button"
+import { Plus } from "lucide-react"
 
 export default async function UsersPage() {
   const session = await auth()
@@ -34,7 +36,7 @@ export default async function UsersPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <UsersTable />
+            <UsersTable canCreateUsers={hasPermission(session.user, Permission.CREATE_USERS)} />
           </CardContent>
         </Card>
       </div>

@@ -12,7 +12,7 @@ import {
   useReactTable,
   VisibilityState,
 } from "@tanstack/react-table"
-import { ChevronDown, Search, X } from "lucide-react"
+import { ChevronDown, Search, X, Plus } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -38,7 +38,13 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Skeleton } from "@/components/ui/skeleton"
-import { columns, type User } from "./columns"
+import { createColumns, type User } from "./columns"
+import { UserEditDialog } from "./user-edit-dialog"
+import { ConfirmationDialog } from "./confirmation-dialog"
+import { toast } from "sonner"
+import { useSession } from "next-auth/react"
+import { hasPermission, Permission, getAssignableRoles } from "@/lib/permissions"
+import { Role } from "@prisma/client"
 
 interface UsersResponse {
   data: User[]
@@ -50,7 +56,11 @@ interface UsersResponse {
   }
 }
 
-export function UsersTable() {
+interface UsersTableProps {
+  canCreateUsers?: boolean
+}
+
+export function UsersTable({ canCreateUsers = false }: UsersTableProps) {
   const [data, setData] = React.useState<User[]>([])
   const [loading, setLoading] = React.useState(true)
   const [sorting, setSorting] = React.useState<SortingState>([])
@@ -68,6 +78,23 @@ export function UsersTable() {
   const [search, setSearch] = React.useState("")
   const [roleFilter, setRoleFilter] = React.useState("all")
   const [statusFilter, setStatusFilter] = React.useState("all")
+
+  // Dialog states
+  const [editDialogOpen, setEditDialogOpen] = React.useState(false)
+  const [confirmDialogOpen, setConfirmDialogOpen] = React.useState(false)
+  const [selectedUser, setSelectedUser] = React.useState<User | null>(null)
+  const [confirmAction, setConfirmAction] = React.useState<"delete" | "deactivate" | "activate">("delete")
+  const [dialogMode, setDialogMode] = React.useState<"create" | "edit">("edit")
+
+  // Get session for permissions
+  const { data: session } = useSession()
+  const currentUser = session?.user
+
+  // Get available roles for the current user
+  const availableRoles = React.useMemo(() => {
+    if (!currentUser) return []
+    return getAssignableRoles(currentUser)
+  }, [currentUser])
 
   // Debounced search
   const [debouncedSearch, setDebouncedSearch] = React.useState("")
@@ -115,6 +142,103 @@ export function UsersTable() {
     fetchUsers()
   }, [fetchUsers])
 
+  // Action handlers
+  const handleCreateUser = React.useCallback(() => {
+    setSelectedUser(null)
+    setDialogMode("create")
+    setEditDialogOpen(true)
+  }, [])
+
+  const handleEditUser = React.useCallback((user: User) => {
+    setSelectedUser(user)
+    setDialogMode("edit")
+    setEditDialogOpen(true)
+  }, [])
+
+  const handleDeleteUser = React.useCallback((user: User) => {
+    setSelectedUser(user)
+    setConfirmAction("delete")
+    setConfirmDialogOpen(true)
+  }, [])
+
+  const handleToggleStatus = React.useCallback((user: User) => {
+    setSelectedUser(user)
+    setConfirmAction(user.isActive ? "deactivate" : "activate")
+    setConfirmDialogOpen(true)
+  }, [])
+
+  const handleUserUpdated = React.useCallback((userData: User | { user: User, temporaryPassword?: string }) => {
+    // Handle both direct user object and response with temporaryPassword
+    const user = 'user' in userData ? userData.user : userData
+
+    if (dialogMode === "create") {
+      // Add new user to the beginning of the list
+      setData(prev => [user, ...prev])
+
+      // Show temporary password if provided
+      if ('temporaryPassword' in userData && userData.temporaryPassword) {
+        toast.success(`User created successfully! Temporary password: ${userData.temporaryPassword}`)
+      } else {
+        toast.success("User created successfully!")
+      }
+    } else {
+      // Update existing user
+      setData(prev => prev.map(u => u.id === user.id ? user : u))
+      toast.success("User updated successfully!")
+    }
+  }, [dialogMode])
+
+  const handleConfirmAction = React.useCallback(async (user: User) => {
+    try {
+      if (confirmAction === "delete") {
+        const response = await fetch(`/api/users/${user.id}`, {
+          method: "DELETE",
+        })
+
+        const result = await response.json()
+
+        if (!response.ok) {
+          throw new Error(result.error || "Failed to delete user")
+        }
+
+        // Remove user from local data
+        setData(prev => prev.filter(u => u.id !== user.id))
+        toast.success("User deleted successfully")
+      } else {
+        // Handle activate/deactivate
+        const newStatus = confirmAction === "activate"
+        const response = await fetch(`/api/users/${user.id}`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ isActive: newStatus }),
+        })
+
+        const result = await response.json()
+
+        if (!response.ok) {
+          throw new Error(result.error || `Failed to ${confirmAction} user`)
+        }
+
+        // Update user in local data
+        setData(prev => prev.map(u => u.id === user.id ? result.data : u))
+        toast.success(`User ${confirmAction}d successfully`)
+      }
+    } catch (error) {
+      console.error(`Error ${confirmAction}ing user:`, error)
+      toast.error(error instanceof Error ? error.message : `Failed to ${confirmAction} user`)
+      throw error // Re-throw to prevent dialog from closing
+    }
+  }, [confirmAction])
+
+  // Create columns with action handlers
+  const columns = React.useMemo(() => createColumns({
+    onEditUser: handleEditUser,
+    onDeleteUser: handleDeleteUser,
+    onToggleStatus: handleToggleStatus,
+  }), [handleEditUser, handleDeleteUser, handleToggleStatus])
+
   const table = useReactTable({
     data,
     columns,
@@ -150,9 +274,11 @@ export function UsersTable() {
   }
 
   return (
+    <>
     <div className="w-full space-y-4">
-      {/* Filters */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+      {/* Filters and Actions */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:flex-1">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -221,6 +347,15 @@ export function UsersTable() {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+        </div>
+
+        {/* Create User Button */}
+        {canCreateUsers && (
+          <Button onClick={handleCreateUser} className="shrink-0">
+            <Plus className="h-4 w-4 mr-2" />
+            Create User
+          </Button>
+        )}
       </div>
 
       {/* Table */}
@@ -360,6 +495,26 @@ export function UsersTable() {
         </div>
       </div>
     </div>
+
+      {/* Edit User Dialog */}
+      <UserEditDialog
+        user={selectedUser}
+        mode={dialogMode}
+        open={editDialogOpen}
+        onOpenChange={setEditDialogOpen}
+        onUserUpdated={handleUserUpdated}
+        availableRoles={availableRoles}
+      />
+
+      {/* Confirmation Dialog */}
+      <ConfirmationDialog
+        user={selectedUser}
+        open={confirmDialogOpen}
+        onOpenChange={setConfirmDialogOpen}
+        action={confirmAction}
+        onConfirm={handleConfirmAction}
+      />
+    </>
   )
 }
 

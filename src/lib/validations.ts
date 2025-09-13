@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { Role } from "@prisma/client"
 
 // Common validation patterns
 export const emailSchema = z.string()
@@ -96,3 +97,37 @@ export function validateFormData<T>(schema: z.ZodSchema<T>, data: unknown): {
     return { success: false, errors: { general: "Validation failed" } }
   }
 }
+
+// User management schemas
+export const createUserSchema = z.object({
+  name: nameSchema,
+  email: emailSchema,
+  role: z.nativeEnum(Role, {
+    errorMap: () => ({ message: "Please select a valid role" })
+  }),
+  isActive: z.boolean().optional().default(true)
+})
+
+export const updateUserSchema = z.object({
+  name: nameSchema.optional(),
+  email: emailSchema.optional(),
+  role: z.nativeEnum(Role, {
+    errorMap: () => ({ message: "Please select a valid role" })
+  }).optional(),
+  isActive: z.boolean().optional()
+}).refine((data) => {
+  // At least one field must be provided for update
+  return Object.values(data).some(value => value !== undefined)
+}, {
+  message: "At least one field must be provided for update",
+  path: []
+})
+
+export const userStatusUpdateSchema = z.object({
+  isActive: z.boolean()
+})
+
+// User form validation types
+export type CreateUserFormData = z.infer<typeof createUserSchema>
+export type UpdateUserFormData = z.infer<typeof updateUserSchema>
+export type UserStatusUpdateData = z.infer<typeof userStatusUpdateSchema>

@@ -50,6 +50,11 @@ const fullAuthConfig = {
           return null
         }
 
+        // Block inactive users from logging in
+        if (!user.isActive) {
+          return null
+        }
+
         return {
           id: user.id,
           email: user.email,
