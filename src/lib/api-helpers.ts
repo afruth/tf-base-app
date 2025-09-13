@@ -3,6 +3,25 @@ import { auth } from '@/lib/auth'
 import { setOrganizationFromSession } from '@/lib/organization-context'
 import { clearOrganizationContext } from '@/lib/db-middleware'
 import type { Organization } from '@prisma/client'
+import {
+  generateRequestId,
+  RequestTimer,
+  logSuccess,
+  logError,
+  logAuthFailure,
+  logAuthorizationFailure,
+  logWarning
+} from '@/lib/request-logger'
+import { trackError } from '@/lib/error-tracker'
+import {
+  checkRateLimit,
+  createRateLimitHeaders,
+  rateLimitConfigs,
+  type RateLimitConfig
+} from '@/lib/rate-limiter'
+
+// Re-export for use in route handlers
+export { rateLimitConfigs }
 
 /**
  * Standard API error response format
@@ -102,6 +121,14 @@ export interface RequestWithOrganization extends NextRequest {
 }
 
 /**
+ * Options for API route protection
+ */
+export interface ApiProtectionOptions {
+  rateLimit?: RateLimitConfig | false
+  requireOrganization?: boolean
+}
+
+/**
  * API route handler that requires authentication
  */
 export type AuthenticatedApiHandler = (
@@ -117,36 +144,69 @@ export function withAuth(
   handler: AuthenticatedApiHandler
 ): (req: NextRequest, context?: any) => Promise<NextResponse<any>> {
   return async (req: NextRequest, context?: any) => {
+    const requestId = generateRequestId()
+    const timer = new RequestTimer()
+    let userId: string | undefined
+    let organizationId: string | null = null
+
     try {
       // Check authentication
       const session = await auth()
 
       if (!session?.user?.id) {
+        const responseTime = timer.elapsed()
+        logAuthFailure(req, requestId, 'No session or user ID')
         return createErrorResponse('Unauthorized', 401, 'AUTH_REQUIRED')
       }
 
+      userId = session.user.id
+
       // Set organization context from session
-      const organizationId = await setOrganizationFromSession()
+      organizationId = await setOrganizationFromSession()
 
       // Create enhanced request object
       const enhancedReq = req as RequestWithOrganization
-      enhancedReq.organizationId = organizationId
+      enhancedReq.organizationId = organizationId || null
       enhancedReq.organization = null // Will be set by middleware if needed
       enhancedReq.userId = session.user.id
 
       // Call the actual handler
-      return await handler(enhancedReq, context)
+      const response = await handler(enhancedReq, context)
+
+      // Log successful request
+      const responseTime = timer.elapsed()
+      logSuccess(
+        req,
+        requestId,
+        response.status,
+        responseTime,
+        userId,
+        organizationId
+      )
+
+      return response
 
     } catch (error) {
-      console.error('[API Error]', error)
+      const responseTime = timer.elapsed()
+
+      // Track error with full context
+      trackError(error, {
+        requestId,
+        userId,
+        organizationId,
+        req,
+        tags: ['middleware:withAuth']
+      })
 
       // Handle specific error types
       if (error instanceof Error) {
         if (error.message.includes('Unauthorized')) {
+          logError(req, requestId, error, 403, responseTime, userId, organizationId)
           return createErrorResponse('Forbidden: Insufficient permissions', 403, 'FORBIDDEN')
         }
       }
 
+      logError(req, requestId, error, 500, responseTime, userId, organizationId)
       return createErrorResponse(
         'Internal server error',
         500,
@@ -186,6 +246,136 @@ export function withOrganization(
 
     return await handler(authReq, context)
   })
+}
+
+/**
+ * Comprehensive API route protection with configurable options
+ * Combines authentication, authorization, rate limiting, and logging
+ */
+export function withApiProtection(
+  handler: AuthenticatedApiHandler,
+  options: ApiProtectionOptions = {}
+): (req: NextRequest, context?: any) => Promise<NextResponse<any>> {
+  return async (req: NextRequest, context?: any) => {
+    const requestId = generateRequestId()
+    const timer = new RequestTimer()
+    let userId: string | undefined
+    let organizationId: string | null = null
+
+    try {
+      // Check authentication
+      const session = await auth()
+
+      if (!session?.user?.id) {
+        const responseTime = timer.elapsed()
+        logAuthFailure(req, requestId, 'No session or user ID')
+        return createErrorResponse('Unauthorized', 401, 'AUTH_REQUIRED')
+      }
+
+      userId = session.user.id
+
+      // Set organization context from session
+      organizationId = await setOrganizationFromSession()
+
+      // Check organization requirement
+      if (options.requireOrganization && !organizationId) {
+        const responseTime = timer.elapsed()
+        logAuthorizationFailure(req, requestId, userId, organizationId, 'Organization membership required')
+        return createErrorResponse(
+          'Organization membership required',
+          403,
+          'ORGANIZATION_REQUIRED'
+        )
+      }
+
+      // Check rate limiting if enabled
+      let rateLimitResult
+      if (options.rateLimit !== false) {
+        const rateConfig = options.rateLimit || rateLimitConfigs.api
+        rateLimitResult = checkRateLimit(req, rateConfig, userId, organizationId)
+
+        if (!rateLimitResult.success) {
+          const responseTime = timer.elapsed()
+          logWarning(req, requestId, `Rate limit exceeded: ${rateLimitResult.current}/${rateLimitResult.limit}`, userId, organizationId)
+
+          const response = createErrorResponse(
+            'Too Many Requests',
+            429,
+            'RATE_LIMIT_EXCEEDED'
+          )
+
+          // Add rate limit headers
+          const headers = createRateLimitHeaders(rateLimitResult)
+          Object.entries(headers).forEach(([key, value]) => {
+            response.headers.set(key, value)
+          })
+
+          return response
+        }
+      }
+
+      // Create enhanced request object
+      const enhancedReq = req as RequestWithOrganization
+      enhancedReq.organizationId = organizationId || null
+      enhancedReq.organization = null // Will be set by middleware if needed
+      enhancedReq.userId = session.user.id
+
+      // Call the actual handler
+      const response = await handler(enhancedReq, context)
+
+      // Add rate limit headers to successful responses
+      if (rateLimitResult) {
+        const headers = createRateLimitHeaders(rateLimitResult)
+        Object.entries(headers).forEach(([key, value]) => {
+          response.headers.set(key, value)
+        })
+      }
+
+      // Log successful request
+      const responseTime = timer.elapsed()
+      logSuccess(
+        req,
+        requestId,
+        response.status,
+        responseTime,
+        userId,
+        organizationId
+      )
+
+      return response
+
+    } catch (error) {
+      const responseTime = timer.elapsed()
+
+      // Track error with full context
+      trackError(error, {
+        requestId,
+        userId,
+        organizationId,
+        req,
+        tags: ['middleware:withApiProtection']
+      })
+
+      // Handle specific error types
+      if (error instanceof Error) {
+        if (error.message.includes('Unauthorized')) {
+          logError(req, requestId, error, 403, responseTime, userId, organizationId)
+          return createErrorResponse('Forbidden: Insufficient permissions', 403, 'FORBIDDEN')
+        }
+      }
+
+      logError(req, requestId, error, 500, responseTime, userId, organizationId)
+      return createErrorResponse(
+        'Internal server error',
+        500,
+        'INTERNAL_ERROR',
+        process.env.NODE_ENV === 'development' ? error : undefined
+      )
+    } finally {
+      // Always clear organization context
+      clearOrganizationContext()
+    }
+  }
 }
 
 /**
