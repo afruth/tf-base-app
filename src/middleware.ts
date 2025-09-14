@@ -12,6 +12,7 @@ const PROTECTED_ROUTES = [
   '/client-companies',
   '/deals',
   '/settings',
+  '/organization',
   '/users',
   '/pipeline'
 ]

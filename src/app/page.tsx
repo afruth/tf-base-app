@@ -10,9 +10,9 @@ export default async function Home() {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-background to-muted">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <CardTitle className="text-3xl font-bold">Welcome to Context Master</CardTitle>
+          <CardTitle className="text-3xl font-bold">TransfactorAI CRM</CardTitle>
           <CardDescription className="text-lg mt-2">
-            A modern Next.js application with authentication
+            Modern sales pipeline management system
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -48,11 +48,11 @@ export default async function Home() {
             <div className="text-xs text-center text-muted-foreground">
               <p>Features:</p>
               <ul className="mt-2 space-y-1">
-                <li>✓ Local authentication with email/password</li>
-                <li>✓ Protected routes with middleware</li>
-                <li>✓ Modern UI with shadcn/ui components</li>
-                <li>✓ SQLite database with Prisma ORM</li>
-                <li>✓ TypeScript for type safety</li>
+                <li>✓ Multi-tenant organization support</li>
+                <li>✓ Role-based user management</li>
+                <li>✓ Modern sidebar navigation</li>
+                <li>✓ Email invitations & onboarding</li>
+                <li>✓ Future: Deal & pipeline management</li>
               </ul>
             </div>
           </div>

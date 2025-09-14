@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { AuthContextProvider } from "@/lib/auth-context";
-import { CompanyProvider } from "@/lib/company-context";
+import { OrganizationProvider } from "@/lib/organization-context";
 import { auth } from "@/lib/auth";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -21,9 +21,9 @@ export default async function RootLayout({
     <html lang="en">
       <body className="antialiased">
         <AuthContextProvider session={session}>
-          <CompanyProvider>
+          <OrganizationProvider>
             {children}
-          </CompanyProvider>
+          </OrganizationProvider>
         </AuthContextProvider>
         <Toaster />
       </body>
