@@ -1,6 +1,15 @@
 import { NextResponse } from 'next/server'
 import { createUser, createUserWithOrganization, getUserByEmail } from '@/lib/server-utils'
 import { registerApiSchema } from '@/lib/validations'
+import {
+  sendEmailWithPreferences,
+  generateUnsubscribeToken,
+  createUnsubscribeUrl,
+  logEmailAttempt,
+  getDefaultEmailPreferences
+} from '@/lib/email'
+import WelcomeOrganizationEmail from '@/emails/templates/welcome-organization'
+import { getEmailConfig } from '@/lib/email'
 
 export async function POST(request: Request) {
   try {
@@ -63,6 +72,11 @@ export async function POST(request: Request) {
       }
     }
 
+    // Send welcome email (don't block response on email failure)
+    sendWelcomeEmail(result.user, result.organization).catch(error => {
+      console.error('Failed to send welcome email:', error)
+    })
+
     return NextResponse.json(responseData, { status: 201 })
 
   } catch (error) {
@@ -82,6 +96,59 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }
+    )
+  }
+}
+
+async function sendWelcomeEmail(user: any, organization: any) {
+  try {
+    const { appUrl } = getEmailConfig()
+
+    // Generate unsubscribe token
+    const unsubscribeToken = await generateUnsubscribeToken(user.id)
+    if (!unsubscribeToken) {
+      throw new Error('Failed to generate unsubscribe token')
+    }
+
+    const unsubscribeUrl = createUnsubscribeUrl(user.id, unsubscribeToken)
+    const dashboardUrl = `${appUrl}/dashboard`
+
+    const subject = `Welcome to TransfactorAI CRM! Your organization ${organization.name} is ready to go.`
+
+    const emailResult = await sendEmailWithPreferences({
+      to: user.email,
+      subject,
+      template: WelcomeOrganizationEmail({
+        userName: user.name || user.email,
+        organizationName: organization.name,
+        dashboardUrl,
+        unsubscribeUrl
+      }),
+      type: 'marketing'
+    })
+
+    // Log the email attempt
+    await logEmailAttempt(
+      user.email,
+      subject,
+      'marketing',
+      emailResult.success,
+      emailResult.error
+    )
+
+    if (!emailResult.success) {
+      console.error('Welcome email failed:', emailResult.error)
+    } else {
+      console.log('Welcome email sent successfully to:', user.email)
+    }
+  } catch (error) {
+    console.error('Error in sendWelcomeEmail:', error)
+    await logEmailAttempt(
+      user.email,
+      'Welcome email',
+      'marketing',
+      false,
+      error instanceof Error ? error.message : 'Unknown error'
     )
   }
 }

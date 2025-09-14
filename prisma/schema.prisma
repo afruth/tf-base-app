@@ -25,29 +25,36 @@ model Organization {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  users     User[]
+  users            User[]
+  invitationTokens InvitationToken[]
 
   @@index([domain])
 }
 
 model User {
-  id             String        @id @default(cuid())
-  email          String        @unique
-  password       String
-  name           String?
-  image          String?
-  emailVerified  DateTime?
-  organizationId String?
-  role           Role          @default(SALES_REP)
-  isActive       Boolean       @default(true)
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  id                    String        @id @default(cuid())
+  email                 String        @unique
+  password              String?
+  name                  String?
+  image                 String?
+  emailVerified         DateTime?
+  organizationId        String?
+  role                  Role          @default(SALES_REP)
+  isActive              Boolean       @default(true)
+  needsPasswordSetup    Boolean       @default(false)
+  emailPreferences      Json?
+  unsubscribeToken      String?       @unique
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
 
-  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
-  sessions       Session[]
+  organization          Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  sessions              Session[]
+  sentInvitations       InvitationToken[] @relation("InvitationSender")
+  passwordResetTokens   PasswordResetToken[]
 
   @@index([organizationId])
   @@index([role])
+  @@index([unsubscribeToken])
 }
 
 model Session {
@@ -56,7 +63,44 @@ model Session {
   userId       String
   expires      DateTime
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
+
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+}
+
+model InvitationToken {
+  id             String       @id @default(cuid())
+  email          String
+  token          String       @unique
+  organizationId String
+  role           Role         @default(SALES_REP)
+  invitedBy      String
+  expiresAt      DateTime
+  isUsed         Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  inviter        User         @relation("InvitationSender", fields: [invitedBy], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@index([email])
+  @@index([expiresAt])
+  @@index([organizationId])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  isUsed    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@index([expiresAt])
+  @@index([userId])
 }
