@@ -87,6 +87,13 @@ export default async function DashboardPage() {
                   </Button>
                 </Link>
               )}
+              {hasPermission(session.user, Permission.MANAGE_ORGANIZATION) && (
+                <Link href="/settings/organization">
+                  <Button className="w-full" variant="outline">
+                    Organization Settings
+                  </Button>
+                </Link>
+              )}
             </CardContent>
           </Card>
         </div>
