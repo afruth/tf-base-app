@@ -167,7 +167,28 @@ export const userStatusUpdateSchema = z.object({
   isActive: z.boolean()
 })
 
+// Organization update schema (all fields optional for partial updates)
+export const updateOrganizationSchema = z.object({
+  name: z.string()
+    .min(1, "Organization name is required")
+    .max(100, "Organization name must be no more than 100 characters")
+    .optional(),
+  domain: z.string()
+    .min(1, "Domain is required")
+    .regex(/^[a-z0-9-]+(\.[a-z0-9-]+)*$/i, "Please enter a valid domain (e.g., example.com)")
+    .optional(),
+  industry: z.nativeEnum(OrganizationIndustry).optional(),
+  size: z.nativeEnum(OrganizationSize).optional()
+}).refine((data) => {
+  // At least one field must be provided for update
+  return Object.values(data).some(value => value !== undefined)
+}, {
+  message: "At least one field must be provided for update",
+  path: []
+})
+
 // User form validation types
 export type CreateUserFormData = z.infer<typeof createUserSchema>
 export type UpdateUserFormData = z.infer<typeof updateUserSchema>
 export type UserStatusUpdateData = z.infer<typeof userStatusUpdateSchema>
+export type UpdateOrganizationFormData = z.infer<typeof updateOrganizationSchema>

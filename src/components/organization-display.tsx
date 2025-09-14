@@ -3,9 +3,13 @@
 import { useCompany } from '@/lib/company-context'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { useSession } from 'next-auth/react'
+import { hasPermission, Permission } from '@/lib/permissions'
+import Link from 'next/link'
 
 export function OrganizationDisplay() {
   const { organization, isLoading, error, refetch } = useCompany()
+  const { data: session } = useSession()
 
   if (isLoading) {
     return (
@@ -92,9 +96,18 @@ export function OrganizationDisplay() {
             <span className="text-sm font-mono text-xs">{organization.id}</span>
           </div>
         </div>
-        <Button onClick={refetch} variant="outline" size="sm" className="w-full mt-4">
-          Refresh
-        </Button>
+        <div className="flex space-x-2 mt-4">
+          <Button onClick={refetch} variant="outline" size="sm" className="flex-1">
+            Refresh
+          </Button>
+          {session?.user && hasPermission(session.user, Permission.MANAGE_ORGANIZATION) && (
+            <Link href="/settings/organization" className="flex-1">
+              <Button variant="outline" size="sm" className="w-full">
+                Settings
+              </Button>
+            </Link>
+          )}
+        </div>
       </CardContent>
     </Card>
   )
