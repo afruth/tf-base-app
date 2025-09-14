@@ -192,3 +192,40 @@ export type CreateUserFormData = z.infer<typeof createUserSchema>
 export type UpdateUserFormData = z.infer<typeof updateUserSchema>
 export type UserStatusUpdateData = z.infer<typeof userStatusUpdateSchema>
 export type UpdateOrganizationFormData = z.infer<typeof updateOrganizationSchema>
+
+// Invitation schemas
+export const inviteUserSchema = z.object({
+  email: emailSchema,
+  name: nameSchema,
+  role: z.nativeEnum(Role, {
+    errorMap: () => ({ message: "Please select a valid role" })
+  })
+})
+
+export const acceptInvitationSchema = z.object({
+  token: z.string().min(1, "Invitation token is required"),
+  password: passwordSchema,
+  confirmPassword: z.string()
+}).refine((data) => data.password === data.confirmPassword, {
+  message: "Passwords don't match",
+  path: ["confirmPassword"]
+})
+
+export const validateInvitationTokenSchema = z.object({
+  token: z.string().min(1, "Invitation token is required")
+})
+
+export const resendInvitationSchema = z.object({
+  tokenId: z.string().min(1, "Token ID is required")
+})
+
+export const revokeInvitationSchema = z.object({
+  tokenId: z.string().min(1, "Token ID is required")
+})
+
+// Invitation form validation types
+export type InviteUserFormData = z.infer<typeof inviteUserSchema>
+export type AcceptInvitationFormData = z.infer<typeof acceptInvitationSchema>
+export type ValidateInvitationTokenData = z.infer<typeof validateInvitationTokenSchema>
+export type ResendInvitationData = z.infer<typeof resendInvitationSchema>
+export type RevokeInvitationData = z.infer<typeof revokeInvitationSchema>

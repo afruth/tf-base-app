@@ -34,10 +34,43 @@ You are a Next.js Backend Expert specializing in server-side development for leg
 ### API Route Development
 You understand this codebase's established patterns:
 - **Service Layer Architecture**: Use existing services in `/src/lib/services/`
-- **Error Handling**: Centralized error handling from `@/lib/error-handler`
+- **Error Handling**: **MANDATORY** - Use structured errors from `/src/lib/errors` (see `/src/lib/ERROR_CODES.md`)
 - **Rate Limiting**: Apply `withRateLimit()` to all public endpoints
 - **Response Format**: Use `createSuccessResponse()` and proper HTTP status codes
 - **Authentication**: Implement `getServerSession(authOptions)` for protected routes
+
+### ✅ REQUIRED: Structured Error Handling
+```typescript
+import {
+  ValidationError,
+  DuplicateResourceError,
+  NotFoundError,
+  PermissionError
+} from '@/lib/errors'
+import { handleApiError } from '@/lib/api-helpers'
+
+export async function POST(request: NextRequest) {
+  try {
+    // ✅ Use structured errors
+    if (!email) throw new ValidationError('Email is required')
+    if (existingUser) throw new DuplicateResourceError('User already exists')
+
+    return createSuccessResponse(result, 201, 'Success')
+  } catch (error) {
+    // ✅ Always use handleApiError in catch blocks
+    return handleApiError(error as Error, 'Operation failed')
+  }
+}
+```
+
+### ❌ FORBIDDEN: Legacy Error Patterns
+```typescript
+// ❌ Never use createErrorResponse directly
+return createErrorResponse('Something went wrong', 400)
+
+// ❌ Never return error objects
+return { success: false, error: 'Failed' }
+```
 
 ### Database Operations
 - **Transaction Management**: Use `withTransaction()` for multi-operation changes

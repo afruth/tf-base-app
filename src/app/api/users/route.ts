@@ -1,16 +1,23 @@
 import { prisma } from '@/lib/db'
 import {
   withOrganization,
-  createErrorResponse,
+  createSuccessResponse,
   createPaginatedResponse,
-  ApiCrudHelper
+  handleApiError
 } from '@/lib/api-helpers'
 import { parsePaginationParams } from '@/lib/utils'
 import { hasPermission, Permission, canManageRole } from '@/lib/permissions'
 import { auth } from '@/lib/auth'
-import { createUserSchema } from '@/lib/validations'
-import { hashPassword } from '@/lib/server-utils'
+import { inviteUserSchema } from '@/lib/validations'
+import { sendEmailWithRetry } from '@/lib/email'
+import {
+  createInvitationToken,
+  generateInvitationUrl,
+  checkExistingInvitation
+} from '@/lib/invitation-utils'
+import InvitationEmail from '@/emails/templates/invitation'
 import type { RequestWithOrganization } from '@/lib/api-helpers'
+import { ValidationError, PermissionError, DuplicateResourceError } from '@/lib/errors'
 
 export const GET = withOrganization(async (req: RequestWithOrganization) => {
   try {
@@ -109,76 +116,110 @@ export const GET = withOrganization(async (req: RequestWithOrganization) => {
 })
 
 export const POST = withOrganization(async (req: RequestWithOrganization) => {
-  return ApiCrudHelper.handlePost(
-    async () => {
-      // Get current user session for permission check
-      const session = await auth()
-      if (!session?.user) {
-        throw new Error('Unauthorized')
+  try {
+    // Get current user session for permission check
+    const session = await auth()
+    if (!session?.user) {
+      return createErrorResponse('Unauthorized', 401)
+    }
+
+    // Check if user has permission to invite users
+    if (!hasPermission(session.user, Permission.CREATE_USERS)) {
+      throw new PermissionError('Insufficient permissions', 'CREATE_USERS')
+    }
+
+    // Parse and validate request body
+    const body = await req.json()
+    const validationResult = inviteUserSchema.safeParse(body)
+
+    if (!validationResult.success) {
+      throw new ValidationError(
+        `Validation failed: ${validationResult.error.errors.map(e => e.message).join(', ')}`
+      )
+    }
+
+    const { email, name, role } = validationResult.data
+
+    // Check if current user can assign the specified role
+    if (!canManageRole(session.user.role, role)) {
+      throw new PermissionError('Cannot assign role equal or higher than your own', 'ROLE_ASSIGNMENT')
+    }
+
+    // Check if user already exists in the organization
+    const existingUser = await prisma.user.findFirst({
+      where: {
+        email,
+        organizationId: req.organizationId
       }
+    })
 
-      // Check if user has permission to create users
-      if (!hasPermission(session.user, Permission.CREATE_USERS)) {
-        throw new Error('Insufficient permissions')
-      }
+    if (existingUser) {
+      throw new DuplicateResourceError('User with this email already exists in your organization', 'user')
+    }
 
-      // Parse and validate request body
-      const body = await req.json()
-      const validationResult = createUserSchema.safeParse(body)
+    // Check if there's already a pending invitation for this email (throws if exists)
+    await checkExistingInvitation(email, req.organizationId)
 
-      if (!validationResult.success) {
-        throw new Error(`Validation failed: ${validationResult.error.errors.map(e => e.message).join(', ')}`)
-      }
+    // Create invitation token
+    const invitationResult = await createInvitationToken({
+      email,
+      role,
+      organizationId: req.organizationId,
+      invitedBy: session.user.id
+    })
 
-      const userData = validationResult.data
+    if (!invitationResult.success) {
+      return createErrorResponse(invitationResult.error || 'Failed to create invitation', 500)
+    }
 
-      // Check if current user can assign the specified role
-      if (!canManageRole(session.user.role, userData.role)) {
-        throw new Error('Cannot assign role equal or higher than your own')
-      }
+    const invitation = invitationResult.invitation!
 
-      // Check if email is already taken in the organization
-      const existingUser = await prisma.user.findFirst({
-        where: {
-          email: userData.email,
-          organizationId: req.organizationId
-        }
+    // Generate invitation URL
+    const acceptUrl = generateInvitationUrl(invitation.token)
+
+    // Send invitation email
+    const emailResult = await sendEmailWithRetry({
+      to: email,
+      subject: `You're invited to join ${invitation.organizationName} on TransfactorAI CRM`,
+      template: InvitationEmail({
+        inviteeName: name,
+        organizationName: invitation.organizationName,
+        inviterName: invitation.inviterName,
+        role,
+        acceptUrl,
+        expiresAt: invitation.expiresAt
       })
+    })
 
-      if (existingUser) {
-        throw new Error('Email address is already in use')
-      }
+    if (!emailResult.success) {
+      // Log the error but don't fail the invitation creation
+      console.error('Failed to send invitation email:', emailResult.error)
 
-      // Generate a temporary password (in real app, you'd send an invitation email)
-      const temporaryPassword = Math.random().toString(36).slice(-12) + 'A1!'
-      const hashedPassword = await hashPassword(temporaryPassword)
+      return createErrorResponse(
+        'Invitation created but email could not be sent. You can resend it from the invitations page.',
+        500
+      )
+    }
 
-      // Create the user
-      const newUser = await prisma.user.create({
-        data: {
-          name: userData.name,
-          email: userData.email,
-          password: hashedPassword,
-          role: userData.role,
-          isActive: userData.isActive,
-          organizationId: req.organizationId,
+    return createSuccessResponse(
+      {
+        invitation: {
+          id: invitation.id,
+          email: invitation.email,
+          name,
+          role: invitation.role,
+          expiresAt: invitation.expiresAt,
+          inviterName: invitation.inviterName,
+          status: 'pending',
+          createdAt: invitation.createdAt
         },
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          role: true,
-          isActive: true,
-          createdAt: true,
-          organizationId: true
-        }
-      })
+        emailSent: true
+      },
+      200,
+      'User invitation sent successfully'
+    )
 
-      return {
-        user: newUser,
-        temporaryPassword // In production, this would be sent via email instead
-      }
-    },
-    'User created successfully'
-  )
+  } catch (error) {
+    return handleApiError(error as Error, 'Failed to send invitation')
+  }
 })

@@ -16,17 +16,17 @@ import {
 import { Switch } from "@/components/ui/switch"
 import { getRoleName } from "@/lib/permissions"
 import {
-  createUserSchema,
+  inviteUserSchema,
   updateUserSchema,
-  type CreateUserFormData,
+  type InviteUserFormData,
   type UpdateUserFormData,
 } from "@/lib/validations"
 
 interface UserFormProps {
   mode: "create" | "edit"
-  defaultValues?: Partial<CreateUserFormData>
+  defaultValues?: Partial<InviteUserFormData>
   availableRoles: Role[]
-  onSubmit: (data: CreateUserFormData | UpdateUserFormData) => Promise<void>
+  onSubmit: (data: InviteUserFormData | UpdateUserFormData) => Promise<void>
   onCancel: () => void
   isLoading?: boolean
 }
@@ -39,21 +39,20 @@ export function UserForm({
   onCancel,
   isLoading = false,
 }: UserFormProps) {
-  const schema = mode === "create" ? createUserSchema : updateUserSchema
+  const schema = mode === "create" ? inviteUserSchema : updateUserSchema
 
-  const form = useForm<CreateUserFormData | UpdateUserFormData>({
+  const form = useForm<InviteUserFormData | UpdateUserFormData>({
     resolver: zodResolver(schema),
     defaultValues: mode === "create"
       ? {
           name: defaultValues.name || "",
           email: defaultValues.email || "",
           role: defaultValues.role || Role.SALES_REP,
-          isActive: defaultValues.isActive ?? true,
         }
       : defaultValues
   })
 
-  const handleSubmit = async (data: CreateUserFormData | UpdateUserFormData) => {
+  const handleSubmit = async (data: InviteUserFormData | UpdateUserFormData) => {
     await onSubmit(data)
   }
 

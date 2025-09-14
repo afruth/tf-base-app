@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { setOrganizationFromSession } from '@/lib/organization-context'
 import { clearOrganizationContext } from '@/lib/db-middleware'
+import { mapErrorToResponse } from '@/lib/errors'
 import type { Organization } from '@prisma/client'
 import {
   generateRequestId,
@@ -442,6 +443,17 @@ export function validateRequiredFields<T extends Record<string, any>>(
     isValid: missingFields.length === 0,
     missingFields
   }
+}
+
+/**
+ * Enhanced error handler that uses structured error classes
+ */
+export function handleApiError(error: Error, fallbackMessage: string = 'An error occurred'): NextResponse<ApiError> {
+  console.error('API Error:', error)
+
+  const { status, code } = mapErrorToResponse(error)
+
+  return createErrorResponse(error.message || fallbackMessage, status, code)
 }
 
 /**

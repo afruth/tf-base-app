@@ -32,11 +32,12 @@ Each major directory has a `CLAUDE.md` file with specific coding standards:
 2. **When adding features**: Ensure they align with documented architecture
 3. **For UI components**: Follow the established Radix UI + Tailwind + CVA patterns
 4. **For database changes**: Follow Prisma conventions and create proper migrations
-5. **For API endpoints**: Implement proper authentication, validation, and error handling
+5. **For API endpoints**: Use structured error handling (see `/src/lib/ERROR_CODES.md`) and proper authentication
 
 ### 🛡️ Code Quality Standards
 - Write TypeScript with strict typing - avoid `any`, use `unknown` instead
 - Use Tailwind CSS for styling with the `cn()` utility for conditional classes
+- **MANDATORY**: Use structured error handling in API routes (never `createErrorResponse()` directly)
 - Implement proper error boundaries and loading states
 - Follow accessibility standards (WCAG 2.1 AA)
 - Use React.forwardRef for components that need ref forwarding

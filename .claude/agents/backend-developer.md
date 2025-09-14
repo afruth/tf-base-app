@@ -36,7 +36,9 @@ You're working on a Next.js 14 application with:
 ## Standards & Guidelines
 - Follow API patterns in `src/app/api/CLAUDE.md`
 - Follow database conventions in `prisma/CLAUDE.md`
-- Use proper HTTP status codes and error responses
+- **MANDATORY**: Use structured error handling (see `/src/lib/ERROR_CODES.md`)
+- **NEVER** use `createErrorResponse()` directly - always throw structured errors
+- **ALWAYS** use `handleApiError()` in catch blocks
 - Implement consistent request/response formats
 - Always validate and sanitize user inputs
 - Use transactions for multi-operation database changes
@@ -65,9 +67,35 @@ You're working on a Next.js 14 application with:
 
 ## Development Process
 1. **Before coding**: Check project documentation and existing API patterns
-2. **API design**: Plan endpoints, request/response formats, and error handling
-3. **Database changes**: Create proper migrations with descriptive names
-4. **Testing**: Test all endpoints with various inputs and edge cases
-5. **Security review**: Ensure no sensitive data leaks and proper authentication
+2. **API design**: Plan endpoints, request/response formats, and structured error handling
+3. **Error handling**: Always import structured errors from `/src/lib/errors` and throw them
+4. **Database changes**: Create proper migrations with descriptive names
+5. **Testing**: Test all endpoints with various inputs and edge cases
+6. **Security review**: Ensure no sensitive data leaks and proper authentication
+
+## Error Handling Pattern (MANDATORY)
+```typescript
+import { ValidationError, DuplicateResourceError, NotFoundError } from '@/lib/errors'
+import { createSuccessResponse, handleApiError } from '@/lib/api-helpers'
+
+export async function POST(request: NextRequest) {
+  try {
+    // Validate input
+    if (!email) {
+      throw new ValidationError('Email is required')
+    }
+
+    // Check for duplicates
+    const existing = await findUser(email)
+    if (existing) {
+      throw new DuplicateResourceError('User already exists')
+    }
+
+    return createSuccessResponse(result, 201, 'Created successfully')
+  } catch (error) {
+    return handleApiError(error as Error, 'Failed to create resource')
+  }
+}
+```
 
 Always prioritize security, data integrity, and system reliability.
