@@ -57,6 +57,15 @@ export const resetPasswordSchema = z.object({
   path: ["confirmPassword"]
 })
 
+export const confirmPasswordResetSchema = z.object({
+  token: z.string().min(1, "Token is required"),
+  password: passwordSchema,
+  confirmPassword: z.string()
+}).refine((data) => data.password === data.confirmPassword, {
+  message: "Passwords don't match",
+  path: ["confirmPassword"]
+})
+
 // Organization validation schemas
 export const organizationSchema = z.object({
   name: z.string()
@@ -102,6 +111,7 @@ export type RegisterApiData = z.infer<typeof registerApiSchema>
 export type OrganizationFormData = z.infer<typeof organizationSchema>
 export type ForgotPasswordFormData = z.infer<typeof forgotPasswordSchema>
 export type ResetPasswordFormData = z.infer<typeof resetPasswordSchema>
+export type ConfirmPasswordResetFormData = z.infer<typeof confirmPasswordResetSchema>
 
 // Validation error messages
 export const ValidationMessages = {

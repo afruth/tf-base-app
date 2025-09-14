@@ -78,6 +78,12 @@ export function LoginForm() {
               error={form.formState.errors.password}
               required
             />
+
+            <div className="text-right">
+              <Link href="/reset-password" className="text-sm text-primary hover:underline">
+                Forgot password?
+              </Link>
+            </div>
           </CardContent>
 
           <CardFooter className="flex flex-col space-y-4">

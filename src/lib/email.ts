@@ -2,6 +2,8 @@ import { Resend } from 'resend'
 import { render } from '@react-email/render'
 import { ReactElement } from 'react'
 import { env, isEmailConfigured } from './env'
+import { prisma } from './db'
+import crypto from 'crypto'
 
 // Initialize Resend client
 const resend = new Resend(env.RESEND_API_KEY)
@@ -17,6 +19,15 @@ export interface EmailOptions {
   subject: string
   template: ReactElement
   text?: string
+  type?: EmailType
+}
+
+export type EmailType = 'transactional' | 'marketing' | 'notifications'
+
+export interface EmailPreferences {
+  marketing: boolean
+  notifications: boolean
+  updates: boolean
 }
 
 export interface EmailResponse {
@@ -148,8 +159,193 @@ export function isValidEmail(email: string): boolean {
 }
 
 /**
- * Create unsubscribe URL (for future use)
+ * Create unsubscribe URL
  */
 export function createUnsubscribeUrl(userId: string, token: string): string {
   return `${EMAIL_CONFIG.appUrl}/unsubscribe?user=${userId}&token=${token}`
+}
+
+/**
+ * Get default email preferences
+ */
+export function getDefaultEmailPreferences(): EmailPreferences {
+  return {
+    marketing: true,
+    notifications: true,
+    updates: true
+  }
+}
+
+/**
+ * Get user's email preferences from database
+ */
+export async function getUserEmailPreferences(userId: string): Promise<EmailPreferences | null> {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { emailPreferences: true }
+    })
+
+    if (!user?.emailPreferences) {
+      return null
+    }
+
+    return user.emailPreferences as EmailPreferences
+  } catch (error) {
+    console.error('Error fetching user email preferences:', error)
+    return null
+  }
+}
+
+/**
+ * Set user's email preferences
+ */
+export async function setUserEmailPreferences(userId: string, preferences: EmailPreferences): Promise<boolean> {
+  try {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { emailPreferences: preferences }
+    })
+    return true
+  } catch (error) {
+    console.error('Error setting user email preferences:', error)
+    return false
+  }
+}
+
+/**
+ * Generate unsubscribe token for user
+ */
+export async function generateUnsubscribeToken(userId: string): Promise<string | null> {
+  try {
+    const token = crypto.randomBytes(32).toString('hex')
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: { unsubscribeToken: token }
+    })
+
+    return token
+  } catch (error) {
+    console.error('Error generating unsubscribe token:', error)
+    return null
+  }
+}
+
+/**
+ * Check if user allows a specific type of email
+ */
+export async function canSendEmail(userId: string, emailType: EmailType): Promise<boolean> {
+  // Transactional emails are always allowed
+  if (emailType === 'transactional') {
+    return true
+  }
+
+  const preferences = await getUserEmailPreferences(userId)
+  if (!preferences) {
+    // Default to allowing if preferences not set
+    return true
+  }
+
+  switch (emailType) {
+    case 'marketing':
+      return preferences.marketing
+    case 'notifications':
+      return preferences.notifications
+    default:
+      return true
+  }
+}
+
+/**
+ * Check if user allows email by email address
+ */
+export async function canSendEmailByAddress(email: string, emailType: EmailType): Promise<boolean> {
+  // Transactional emails are always allowed
+  if (emailType === 'transactional') {
+    return true
+  }
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { email },
+      select: { id: true }
+    })
+
+    if (!user) {
+      // Allow emails to non-users (they can unsubscribe later)
+      return true
+    }
+
+    return await canSendEmail(user.id, emailType)
+  } catch (error) {
+    console.error('Error checking email permissions by address:', error)
+    return true // Default to allowing
+  }
+}
+
+/**
+ * Send email with preference checking
+ */
+export async function sendEmailWithPreferences(options: EmailOptions): Promise<EmailResponse> {
+  const { to, type = 'transactional' } = options
+
+  // Check preferences for single recipient
+  if (typeof to === 'string') {
+    const canSend = await canSendEmailByAddress(to, type)
+    if (!canSend) {
+      return {
+        success: false,
+        error: 'User has opted out of this type of email'
+      }
+    }
+  } else {
+    // For multiple recipients, filter out those who have opted out
+    const allowedRecipients = []
+    for (const email of to) {
+      const canSend = await canSendEmailByAddress(email, type)
+      if (canSend) {
+        allowedRecipients.push(email)
+      }
+    }
+
+    if (allowedRecipients.length === 0) {
+      return {
+        success: false,
+        error: 'All recipients have opted out of this type of email'
+      }
+    }
+
+    options.to = allowedRecipients
+  }
+
+  return await sendEmail(options)
+}
+
+/**
+ * Log email sending attempt
+ */
+export async function logEmailAttempt(
+  to: string | string[],
+  subject: string,
+  type: EmailType,
+  success: boolean,
+  error?: string
+): Promise<void> {
+  try {
+    const recipients = Array.isArray(to) ? to : [to]
+    const logData = {
+      recipients: recipients.join(', '),
+      subject,
+      type,
+      success,
+      error,
+      sentAt: new Date()
+    }
+
+    console.log('Email attempt logged:', logData)
+    // In a production app, you might want to store this in a dedicated email_logs table
+  } catch (logError) {
+    console.error('Error logging email attempt:', logError)
+  }
 }
