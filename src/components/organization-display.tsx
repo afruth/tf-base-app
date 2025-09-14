@@ -1,6 +1,6 @@
 'use client'
 
-import { useCompany } from '@/lib/company-context'
+import { useOrganization } from '@/lib/organization-context'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { useSession } from 'next-auth/react'
@@ -8,7 +8,7 @@ import { hasPermission, Permission } from '@/lib/permissions'
 import Link from 'next/link'
 
 export function OrganizationDisplay() {
-  const { organization, isLoading, error, refetch } = useCompany()
+  const { organization, isLoading, error, refetch } = useOrganization()
   const { data: session } = useSession()
 
   if (isLoading) {

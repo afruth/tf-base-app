@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
-import { setOrganizationFromSession } from '@/lib/organization-context'
+import { setOrganizationFromSession } from '@/lib/organization-server'
 import { clearOrganizationContext } from '@/lib/db-middleware'
 import { mapErrorToResponse } from '@/lib/errors'
 import type { Organization } from '@prisma/client'

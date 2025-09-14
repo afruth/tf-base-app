@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getCurrentOrganization } from '@/lib/organization-context'
+import { getCurrentOrganization } from '@/lib/organization-server'
 
 export async function GET() {
   try {
